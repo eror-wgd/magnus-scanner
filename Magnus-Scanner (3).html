@@ -1,0 +1,1413 @@
+<!doctype html>
+<html lang="fa" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magnus — Cloudflare Clean IP Scanner</title>
+  <style>
+    :root {
+      --bg-canvas: #F5F1EB;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #EAE4DA;
+      --bg-elevated: #FAF7F2;
+      --border-hairline: rgba(24, 21, 18, 0.11);
+      --border-strong: rgba(24, 21, 18, 0.22);
+      --text-primary: #181512;
+      --text-secondary: #575049;
+      --text-muted: #787066;
+      --accent: #B45309;
+      --accent-hover: #92400E;
+      --accent-soft: rgba(180, 83, 9, 0.10);
+      --accent-alt: #047857;
+      --emerald-text: #047857;
+      --amber-text: #B45309;
+      --crimson-text: #DC2626;
+      --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: "Plus Jakarta Sans", "Vazirmatn", system-ui, -apple-system, sans-serif;
+    }
+    html.dark {
+      --bg-canvas: #0C0B0A;
+      --bg-surface: #151311;
+      --bg-subtle: #1E1B17;
+      --bg-elevated: #1A1714;
+      --border-hairline: rgba(245, 236, 224, 0.10);
+      --border-strong: rgba(245, 236, 224, 0.20);
+      --text-primary: #F5EFE6;
+      --text-secondary: #B5AA9C;
+      --text-muted: #8B8073;
+      --accent: #D97724;
+      --accent-hover: #EA8C38;
+      --accent-soft: rgba(217, 119, 36, 0.14);
+      --accent-alt: #10B981;
+      --emerald-text: #34D399;
+      --amber-text: #FBBF24;
+      --crimson-text: #F87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background-color: var(--bg-canvas);
+      background-image:
+        linear-gradient(to right, color-mix(in srgb, var(--text-primary) 2.5%, transparent) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in srgb, var(--text-primary) 2.5%, transparent) 1px, transparent 1px);
+      background-size: 40px 40px;
+      color: var(--text-primary);
+      font-family: var(--sans);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    html[lang="fa"] body, html[lang="fa"] h1, html[lang="fa"] h2 {
+      font-family: "Vazirmatn", "Plus Jakarta Sans", system-ui, Tahoma, sans-serif;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      border-bottom: 1px solid var(--border-hairline);
+      background: color-mix(in srgb, var(--bg-surface) 90%, transparent);
+      backdrop-filter: blur(10px);
+    }
+    .nav-inner {
+      max-width: 1152px;
+      margin: 0 auto;
+      padding: 0 20px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      color: var(--text-primary);
+      text-decoration: none;
+    }
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border-hairline);
+      background: var(--accent-soft);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .container {
+      max-width: 1152px;
+      margin: 0 auto;
+      padding: 24px 20px 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .magnus-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: 16px;
+      padding: 22px 24px;
+      transition: border-color 220ms var(--ease-out-expo), box-shadow 260ms var(--ease-out-expo);
+    }
+    .magnus-panel:hover {
+      border-color: var(--border-strong);
+      box-shadow: 0 10px 30px -16px rgba(0, 0, 0, 0.25);
+    }
+    .btn-primary, .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border-radius: 11px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 180ms var(--ease-out-expo), background-color 180ms var(--ease-out-expo), border-color 180ms var(--ease-out-expo);
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+      border: 0;
+    }
+    .btn-primary:hover { background: var(--accent-hover); transform: translateY(-1px); }
+    .btn-primary:active { transform: translateY(1px) scale(0.98); }
+    .btn-secondary {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      border: 1px solid var(--border-hairline);
+    }
+    .btn-secondary:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .btn-secondary:active { transform: translateY(1px) scale(0.98); }
+    .btn-sm { padding: 6px 12px; font-size: 11px; }
+    .port-tile {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 11px;
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-hairline);
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 180ms, background-color 180ms, color 180ms, transform 180ms;
+    }
+    .port-tile:hover { border-color: var(--accent); color: var(--text-primary); transform: translateY(-1px); }
+    .port-tile.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+    .port-dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; opacity: 0.45; }
+    .port-tile.active .port-dot { opacity: 1; }
+    .open-port-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-hairline);
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+    .open-port-chip:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .input-field {
+      width: 100%;
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+      border: 1px solid var(--border-hairline);
+      border-radius: 11px;
+      padding: 11px 14px;
+      font-family: inherit;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 200ms var(--ease-out-expo), box-shadow 200ms var(--ease-out-expo);
+    }
+    .input-field:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+    }
+    .ltr { direction: ltr; text-align: left; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; direction: ltr; display: inline-block; }
+    .hero {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+    }
+    .kicker { font-size: 12px; font-family: var(--mono); font-weight: 600; color: var(--accent); margin: 0 0 4px; }
+    h1 { margin: 0 0 6px; font-size: 26px; font-weight: 700; }
+    h2 { margin: 0; font-size: 16px; font-weight: 700; }
+    .sub-meta { font-size: 12px; font-family: var(--mono); color: var(--text-secondary); }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+    @media (max-width: 900px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .grid-4, .grid-5 { grid-template-columns: repeat(2, 1fr); }
+    }
+    .ring-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .progress-bar-bg { width: 100%; height: 7px; border-radius: 8px; background: var(--bg-subtle); overflow: hidden; margin-top: 8px; }
+    .progress-bar-bg > div { height: 100%; border-radius: 8px; transition: width 260ms var(--ease-out-expo); }
+    .tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--bg-subtle); }
+    .fmt-tab {
+      border: 0;
+      border-bottom: 2px solid transparent;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .fmt-tab.active {
+      background: var(--bg-surface);
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.14);
+    }
+    .row-item {
+      padding: 14px 8px;
+      border-bottom: 1px solid var(--border-hairline);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: background-color 160ms;
+    }
+    .row-item:hover { background: var(--bg-elevated); }
+    .row-item:last-child { border-bottom: 0; }
+    .row-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .warn-box {
+      padding: 12px 14px;
+      border-radius: 11px;
+      border: 1px solid var(--amber-text);
+      background: var(--accent-soft);
+      color: var(--amber-text);
+      font-size: 12px;
+    }
+    .ledger-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border-hairline);
+      font-size: 12px;
+    }
+    .ledger-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .muted { color: var(--text-muted); font-size: 12px; }
+    .label { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+    .empty { padding: 36px 16px; text-align: center; color: var(--text-muted); font-size: 13px; }
+    #toast {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translate(-50%, -16px);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms, transform 180ms;
+      z-index: 60;
+    }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav-inner">
+      <a href="#top" class="brand">
+        <span class="brand-icon">
+          <svg width="16" height="16" viewBox="0 0 28 28" fill="none"><path d="M7 20V8L14 14.5L21 8V20" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span>Magnus</span>
+      </a>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button id="btnTheme" class="btn-secondary btn-sm" type="button">☀️ <span id="themeLabel">روشن</span></button>
+        <button id="btnLang" class="btn-secondary btn-sm mono" style="font-weight:700;" type="button">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="container">
+    <section class="magnus-panel hero">
+      <div>
+        <p class="kicker" data-i18n="heroKicker">ترمینال اسکنر ماگنوس</p>
+        <h1 data-i18n="heroTitle">اسکنر آیپی تمیز ماگنوس</h1>
+        <div class="sub-meta">
+          <span data-i18n="heroSub1">IPv4 و IPv6</span> ·
+          <span data-i18n="heroSub2">پورت‌های کلادفلر</span> ·
+          <span data-i18n="heroSub3">اسکن مستقیم از مرورگر</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button id="btnBaseline" class="btn-secondary" type="button" data-i18n="checkNetwork">بررسی اتصال شبکه</button>
+        <button id="btnStart" class="btn-primary" type="button" data-i18n="startScan">شروع اسکن</button>
+        <button id="btnStop" class="btn-primary" style="display:none;background:var(--crimson-text);" type="button" data-i18n="stopScan">توقف اسکن</button>
+      </div>
+    </section>
+
+    <section class="grid-3">
+      <div class="magnus-panel ring-card">
+        <div style="flex:1;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;">
+            <span style="color:var(--text-secondary);font-weight:600;" data-i18n="scanProgress">پیشرفت اسکن</span>
+            <span id="kpiTime" class="mono muted">0.0s</span>
+          </div>
+          <div style="margin-top:6px;font-size:22px;font-weight:700;" class="mono">
+            <span id="kpiScanned">0</span>
+            <span id="kpiPlanned" style="font-size:12px;color:var(--text-secondary);">/ 120</span>
+          </div>
+          <div class="progress-bar-bg"><div id="progressFill" style="width:0%;background:var(--accent);"></div></div>
+        </div>
+        <svg width="64" height="64" viewBox="0 0 64 64" style="transform:rotate(-90deg);flex-shrink:0;">
+          <circle cx="32" cy="32" r="25" fill="none" stroke="var(--bg-subtle)" stroke-width="5.5"/>
+          <circle id="ringScan" cx="32" cy="32" r="25" fill="none" stroke="var(--accent)" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="157.08" stroke-dashoffset="157.08"/>
+        </svg>
+      </div>
+
+      <div class="magnus-panel ring-card">
+        <div style="flex:1;">
+          <div style="display:flex;justify-content:space-between;font-size:12px;">
+            <span style="color:var(--text-secondary);font-weight:600;" data-i18n="cleanIpsTitle">آیپی‌های تمیز</span>
+            <span id="kpiBest" class="mono muted">—</span>
+          </div>
+          <div style="margin-top:6px;font-size:22px;font-weight:700;color:var(--emerald-text);" class="mono">
+            <span id="kpiClean">0</span>
+            <span id="kpiMaxClean" style="font-size:12px;color:var(--text-secondary);">/ 25</span>
+          </div>
+          <div class="progress-bar-bg"><div id="cleanFill" style="width:0%;background:var(--accent-alt);"></div></div>
+        </div>
+        <svg width="64" height="64" viewBox="0 0 64 64" style="transform:rotate(-90deg);flex-shrink:0;">
+          <circle cx="32" cy="32" r="25" fill="none" stroke="var(--bg-subtle)" stroke-width="5.5"/>
+          <circle id="ringClean" cx="32" cy="32" r="25" fill="none" stroke="var(--accent-alt)" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="157.08" stroke-dashoffset="157.08"/>
+        </svg>
+      </div>
+
+      <div class="magnus-panel" style="display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+        <div class="ledger-row">
+          <span style="color:var(--text-secondary);" data-i18n="ipv4Status">وضعیت IPv4</span>
+          <span id="netV4" class="mono" data-i18n="notChecked">بررسی‌نشده</span>
+        </div>
+        <div class="ledger-row">
+          <span style="color:var(--text-secondary);" data-i18n="ipv6Status">وضعیت IPv6</span>
+          <span id="netV6" class="mono" data-i18n="notChecked">بررسی‌نشده</span>
+        </div>
+        <div class="ledger-row">
+          <span style="color:var(--text-secondary);" data-i18n="activePortsLabel">پورت‌های انتخابی</span>
+          <span id="statusText" style="color:var(--accent);font-weight:600;" data-i18n="readyStatus">آماده برای اسکن</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="magnus-panel">
+      <h2 data-i18n="configTitle">کانفیگ مبنا</h2>
+      <p class="muted" style="margin:4px 0 12px;" data-i18n="configDesc">لینک VLESS، Trojan یا VMess خود را وارد کنید تا پورت هدف هماهنگ شود و برای هر آیپی تمیز، کانفیگ آماده ساخته شود.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <input id="sampleConfigInput" type="text" class="input-field ltr" style="flex:1;min-width:240px;" placeholder="vless://uuid@domain:443?type=ws&security=tls&sni=...&host=...&path=/ws#MyConfig" />
+        <button id="btnPasteCfg" type="button" class="btn-secondary" data-i18n="paste">چسباندن</button>
+        <button id="btnClearCfg" type="button" class="btn-secondary" data-i18n="clear">حذف</button>
+      </div>
+      <div id="parsedConfigView" style="display:none;margin-top:12px;padding-top:10px;border-top:1px solid var(--border-hairline);font-size:12px;"></div>
+    </section>
+
+    <section class="magnus-panel" style="display:flex;flex-direction:column;gap:16px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+        <div>
+          <h2 data-i18n="settingsTitle">پیکربندی اسکن</h2>
+          <div class="muted" data-i18n="settingsDesc">نسخه آیپی، پورت‌های کلادفلر و رنج CIDR را انتخاب کنید.</div>
+        </div>
+        <div class="tabs" id="ipVerSeg">
+          <button type="button" data-ver="ipv4" class="fmt-tab active">IPv4</button>
+          <button type="button" data-ver="ipv6" class="fmt-tab">IPv6</button>
+          <button type="button" data-ver="both" class="fmt-tab">IPv4 + IPv6</button>
+        </div>
+      </div>
+
+      <div id="ipv6WarnBox" class="warn-box" style="display:none;" data-i18n="ipv6NoRouteWarn"></div>
+
+      <div style="padding-top:12px;border-top:1px solid var(--border-hairline);display:flex;flex-direction:column;gap:12px;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+          <span style="font-size:12px;font-weight:700;"><span data-i18n="portsTitle">پورت‌های هدف کلادفلر</span> · <span id="selectedPortsCount" class="mono" style="color:var(--accent);">3 / 13</span></span>
+          <div class="tabs">
+            <button type="button" id="btnAllPorts" class="fmt-tab" data-i18n="portsSelectAll">همه پورت‌ها</button>
+            <button type="button" id="btnTlsPorts" class="fmt-tab" data-i18n="portsTlsOnly">فقط TLS</button>
+            <button type="button" id="btnHttpPorts" class="fmt-tab" data-i18n="portsHttpOnly">فقط HTTP</button>
+            <button type="button" id="btnOnly443" class="fmt-tab" data-i18n="ports443Only">فقط 443</button>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <div class="muted" style="margin-bottom:6px;font-weight:600;" data-i18n="tlsPortsGroup">پورت‌های HTTPS / TLS</div>
+            <div id="tlsPortsWrap" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+          </div>
+          <div>
+            <div class="muted" style="margin-bottom:6px;font-weight:600;" data-i18n="httpPortsGroup">پورت‌های HTTP (بدون TLS)</div>
+            <div id="httpPortsWrap" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-4" style="padding-top:12px;border-top:1px solid var(--border-hairline);">
+        <div>
+          <label class="label" for="rangePreset" data-i18n="rangeSourceLabel">محدوده رنج‌ها</label>
+          <select id="rangePreset" class="input-field">
+            <option value="curated-v4" data-i18n="rangeCurated">رنج‌های منتخب کلادفلر</option>
+            <option value="official" data-i18n="rangeOfficial">تمامی رنج‌های رسمی Cloudflare</option>
+            <option value="custom" data-i18n="rangeCustom">لیست یا CIDR دلخواه</option>
+          </select>
+        </div>
+        <div>
+          <label class="label" for="maxLatencyMs" data-i18n="maxDelayLabel">حداکثر تأخیر مجاز (ms)</label>
+          <input id="maxLatencyMs" type="number" class="input-field ltr" value="450" min="50" max="5000" />
+        </div>
+        <div>
+          <label class="label" for="maxClean" data-i18n="targetCleanLabel">تعداد آیپی مطلوب</label>
+          <input id="maxClean" type="number" class="input-field ltr" value="25" min="1" max="500" />
+        </div>
+        <div>
+          <label class="label" for="targetCount" data-i18n="totalScanLabel">حداکثر تعداد بررسی</label>
+          <input id="targetCount" type="number" class="input-field ltr" value="120" min="10" max="5000" />
+        </div>
+      </div>
+
+      <div id="customRangesWrap" style="display:none;">
+        <label class="label" for="customRanges" data-i18n="customRangesLabel">لیست CIDR یا آیپی دلخواه</label>
+        <textarea id="customRanges" rows="3" class="input-field ltr" placeholder="104.16.0.0/16&#10;172.67.128.0/17&#10;2a06:98c1:3120::/48"></textarea>
+      </div>
+
+      <div class="grid-5">
+        <div>
+          <label class="label" for="concurrency" data-i18n="concurrencyLabel">اتصال هم‌زمان</label>
+          <input id="concurrency" type="number" class="input-field ltr" value="16" min="1" max="48" />
+        </div>
+        <div>
+          <label class="label" for="timeoutMs" data-i18n="timeoutLabel">مهلت پاسخ (ms)</label>
+          <input id="timeoutMs" type="number" class="input-field ltr" value="2000" min="400" max="10000" />
+        </div>
+        <div>
+          <label class="label" for="pingRounds" data-i18n="roundsLabel">تکرار هر تست</label>
+          <input id="pingRounds" type="number" class="input-field ltr" value="3" min="1" max="8" />
+        </div>
+        <div>
+          <label class="label" for="probeProto" data-i18n="probeProtoLabel">پروتکل بررسی</label>
+          <select id="probeProto" class="input-field">
+            <option value="auto" data-i18n="protoAuto">خودکار</option>
+            <option value="https">HTTPS</option>
+            <option value="http">HTTP</option>
+            <option value="ws">WebSocket</option>
+          </select>
+        </div>
+        <div>
+          <label class="label" for="maxLoss">Max Loss %</label>
+          <input id="maxLoss" type="number" class="input-field ltr" value="0" min="0" max="75" step="25" />
+        </div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-top:10px;border-top:1px solid var(--border-hairline);">
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-secondary);cursor:pointer;">
+          <input id="neighborScan" type="checkbox" checked style="accent-color:var(--accent);" />
+          <span data-i18n="neighborScanLabel">اسکن آیپی‌های مجاور پس از یافتن آیپی تمیز</span>
+        </label>
+        <button id="btnClear" class="btn-secondary" type="button" data-i18n="reset">بازنشانی</button>
+      </div>
+    </section>
+
+    <section class="magnus-panel">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-bottom:14px;border-bottom:1px solid var(--border-hairline);">
+        <h2 data-i18n="resultsTitle">آیپی‌های تمیز و پورت‌های باز</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="btnCopyIps" class="btn-secondary btn-sm" type="button" data-i18n="copyIps">کپی همه آیپی‌ها</button>
+          <button id="btnCopyConfigs" class="btn-primary btn-sm" type="button" data-i18n="copyConfigs">کپی همه کانفیگ‌ها</button>
+          <button id="btnExportTxt" class="btn-secondary btn-sm" type="button">ips.txt</button>
+          <button id="btnExportConfigs" class="btn-secondary btn-sm" type="button">configs.txt</button>
+        </div>
+      </div>
+
+      <div id="resultsList" style="max-height:480px;overflow-y:auto;">
+        <div class="empty" data-i18n="emptyTitle">هنوز اسکنی انجام نشده است</div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast"></div>
+
+  <script>
+  (function() {
+    const INIT = {"lang":"fa","sampleConfig":"","ipVersion":"ipv4","rangePreset":"curated-v4","customRanges":"104.16.0.0/16\n172.67.128.0/17\n2a06:98c1:3120::/48\n2606:4700:3030::/48","ports":[443,2053,8443],"concurrency":16,"timeoutMs":2000,"maxLatencyMs":450,"pingRounds":3,"neighborScan":true};
+    const I18N = {"fa":{"brandName":"Magnus","navOverview":"نمای کلی","navConfig":"کانفیگ مبنا","navSettings":"تنظیمات اسکن","navResults":"نتایج","navRanges":"رنج‌های IP","downloadHtml":"دریافت نسخه HTML","themeLight":"روشن","themeDark":"تیره","heroKicker":"ترمینال اسکنر ماگنوس","heroTitle":"اسکنر آیپی تمیز ماگنوس","heroSub1":"IPv4 و IPv6","heroSub2":"پورت‌های کلادفلر","heroSub3":"اسکن مستقیم از مرورگر","checkNetwork":"بررسی اتصال شبکه","checkingNetwork":"در حال بررسی...","startScan":"شروع اسکن","stopScan":"توقف اسکن","reset":"بازنشانی","scanProgress":"پیشرفت اسکن","cleanIpsTitle":"آیپی‌های تمیز","bestPrefix":"بهترین","ipv4Status":"وضعیت IPv4","ipv6Status":"وضعیت IPv6","activePortsLabel":"پورت‌های انتخابی","portsUnit":"پورت","connected":"متصل","failed":"ناموفق","unavailable":"غیرفعال","notChecked":"بررسی‌نشده","datacenter":"دیتاسنتر کلادفلر","readyStatus":"آماده برای اسکن","scanningStatus":"در حال اسکن...","stoppedStatus":"اسکن متوقف شد","completedStatus":"اسکن با موفقیت پایان یافت","configTitle":"کانفیگ مبنا","configDesc":"لینک VLESS، Trojan یا VMess خود را وارد کنید تا پورت هدف هماهنگ شود و برای هر آیپی تمیز، کانفیگ آماده ساخته شود.","configPlaceholder":"vless://uuid@domain:443?type=ws&security=tls&sni=worker.dev&host=worker.dev&path=/ws#Sample","paste":"چسباندن","clear":"حذف","pasteBlockedHint":"دسترسی خودکار به کلیپ‌بورد محدود است؛ لینک را در کادر بالا Paste (Ctrl+V) کنید.","configDetected":"کانفیگ معتبر شناسایی شد","autoSyncLabel":"هماهنگی خودکار پورت و پروتکل","settingsTitle":"پیکربندی اسکن","settingsDesc":"نسخه آیپی، پورت‌های کلادفلر و رنج CIDR را انتخاب کنید.","portsTitle":"پورت‌های هدف کلادفلر","portsSelectedOf":"از","portsSelectAll":"همه پورت‌ها","portsTlsOnly":"فقط TLS","portsHttpOnly":"فقط HTTP","ports443Only":"فقط 443","tlsPortsGroup":"پورت‌های HTTPS / TLS","httpPortsGroup":"پورت‌های HTTP (بدون TLS)","httpHttpsWarning":"تست پورت‌های HTTP بدون TLS در آدرس وب HTTPS توسط مرورگر محدود می‌شود؛ برای اسکن کامل پورت‌های HTTP فایل HTML را دریافت و در مرورگر باز کنید.","httpsModeHint":"در صفحات HTTPS مرورگر اجازه تست مستقیم HTTP برای تشخیص قطعی TCP RST را نمی‌دهد؛ برای بالاترین دقت، نسخه HTML را دریافت و باز کنید.","ipv6NoRouteWarn":"اتصال IPv6 روی اینترنت فعلی شما فعال نیست؛ برای یافتن آیپی‌های تمیز IPv6 باید اینترنت شما از IPv6 پشتیبانی کند.","rangeSourceLabel":"محدوده رنج‌ها","rangeCurated":"رنج‌های منتخب کلادفلر","rangeOfficial":"تمامی رنج‌های رسمی Cloudflare","rangeCustom":"لیست یا CIDR دلخواه","maxDelayLabel":"حداکثر تأخیر مجاز (ms)","targetCleanLabel":"تعداد آیپی مطلوب","totalScanLabel":"حداکثر تعداد بررسی","customRangesLabel":"لیست CIDR یا آیپی دلخواه (IPv4 و IPv6، هر خط یک مورد)","customRangesDetected":"موارد شناسایی‌شده","v4CidrsWord":"رنج IPv4","v6CidrsWord":"رنج IPv6","singleIpsWord":"آیپی تکی","concurrencyLabel":"اتصال هم‌زمان","timeoutLabel":"مهلت پاسخ (ms)","roundsLabel":"تکرار هر تست","probeProtoLabel":"پروتکل بررسی","protoAuto":"خودکار","protoHttpOffline":"HTTP (لوکال)","scanOrderLabel":"شیوه انتخاب IP","orderRandom":"تصادفی وزن‌دار","orderSequential":"ترتیبی","neighborScanLabel":"اسکن آیپی‌های مجاور پس از یافتن آیپی تمیز","advancedOpen":"تنظیمات تکمیلی","advancedClose":"بستن تنظیمات تکمیلی","resultsTitle":"آیپی‌های تمیز و پورت‌های باز","copyIps":"کپی همه آیپی‌ها","copyConfigs":"کپی همه کانفیگ‌ها","searchPlaceholder":"جستجو بر اساس IP، رنج CIDR یا شماره پورت...","filterAll":"همه","filterClean":"تمیز","filterNeighbor":"مجاور","sortLatency":"کمترین تأخیر","sortJitter":"کمترین جیتر","sortLoss":"کمترین Loss","sortNewest":"جدیدترین","scanningEmpty":"در حال بررسی آیپی‌ها و تست پورت‌های انتخاب‌شده کلادفلر...","emptyTitle":"هنوز اسکنی انجام نشده است","emptyDesc":"تمام تست‌ها مستقیم از مرورگر شما انجام می‌شود و نشان می‌دهد هر آیپی روی کدام پورت‌های کلادفلر بدون اختلال باز است.","quickStart":"شروع اسکن","noFilterMatch":"نتیجه‌ای با این فیلتر یافت نشد.","srcNeighbor":"مجاور","srcSequential":"ترتیبی","srcCustom":"دلخواه","srcRandom":"تصادفی","statusClean":"تمیز","statusSlow":"تأخیر بالا","statusLossy":"ناپایدار","verifiedTag":"تأیید HTTP","tlsTimedTag":"تست TLS","copyIp":"کپی IP","copyConfig":"کپی کانفیگ","copiedShort":"کپی شد","copyFailedToast":"کپی خودکار محدود شد؛ دکمه «نمایش» را بزنید و دستی کپی کنید.","show":"نمایش","hide":"بستن","copiedToast":"در حافظه کپی شد","openPortsLabel":"پورت‌های باز","rangesTitle":"رنج‌های کلادفلر","rangesDesc":"فهرست رنج‌های IPv4 و IPv6 Anycast پشتیبانی‌شده در اسکنر ماگنوس.","useInCustom":"انتقال به لیست دلخواه","v4RangesCount":"رنج IPv4","v6RangesCount":"رنج Anycast IPv6","guideTitle":"نکات استفاده از ماگنوس","guideDesc":"تنظیمات پیشنهادی برای دستیابی به پایدارترین آیپی‌ها.","guide1Title":"۱. اسکن بدون فیلترشکن","guide1Body":"پیش از شروع اسکن، VPN خود را خاموش کنید تا تأخیر و پایداری مستقیم روی اینترنت اپراتور شما سنجیده شود.","guide2Title":"۲. نسخه مستقل HTML برای دقت کامل","guide2Body":"وقتی فایل Magnus-Scanner.html را دریافت و مستقیم با مرورگر باز کنید، تمام پورت‌های HTTP و HTTPS با تأیید واقعی پاسخ سرور تست می‌شوند.","guide3Title":"۳. نیاز به اینترنت IPv6 برای اسکن نسل ۶","guide3Body":"اگر اینترنت اپراتور شما IPv6 نداشته باشد، تست رنج‌های نسل ۶ پاسخی دریافت نمی‌کند. وضعیت شبکه را با دکمه بالا بررسی کنید.","activeScanningLine":"در حال بررسی"},"en":{"brandName":"Magnus","navOverview":"Overview","navConfig":"Base Config","navSettings":"Scanner","navResults":"Results","navRanges":"CIDR Ranges","downloadHtml":"Download HTML","themeLight":"Light","themeDark":"Dark","heroKicker":"Magnus Scanner Terminal","heroTitle":"Magnus Cloudflare IP Scanner","heroSub1":"IPv4 & IPv6","heroSub2":"Cloudflare Ports","heroSub3":"Zero-Install Browser Probe","checkNetwork":"Network Check","checkingNetwork":"Checking...","startScan":"Start Scan","stopScan":"Stop Scan","reset":"Reset","scanProgress":"Scan Progress","cleanIpsTitle":"Clean IPs","bestPrefix":"Best","ipv4Status":"IPv4 Status","ipv6Status":"IPv6 Status","activePortsLabel":"Selected Ports","portsUnit":"ports","connected":"Connected","failed":"Failed","unavailable":"Unavailable","notChecked":"Not checked","datacenter":"Edge Colo","readyStatus":"Ready to scan","scanningStatus":"Scanning...","stoppedStatus":"Scan stopped","completedStatus":"Scan completed","configTitle":"Base Configuration","configDesc":"Paste a VLESS, Trojan, or VMess link to align scan ports and automatically generate ready-to-import configs for every clean IP.","configPlaceholder":"vless://uuid@domain:443?type=ws&security=tls&sni=worker.dev&host=worker.dev&path=/ws#Sample","paste":"Paste","clear":"Clear","pasteBlockedHint":"Clipboard read is restricted; please paste directly into the field above (Ctrl+V).","configDetected":"Valid configuration parsed","autoSyncLabel":"Auto-sync port & protocol","settingsTitle":"Scan Configuration","settingsDesc":"Choose IP version, Cloudflare target ports, and CIDR source.","portsTitle":"Cloudflare Target Ports","portsSelectedOf":"of","portsSelectAll":"Select All","portsTlsOnly":"TLS Only","portsHttpOnly":"HTTP Only","ports443Only":"443 Only","tlsPortsGroup":"HTTPS / TLS Ports","httpPortsGroup":"HTTP Ports (Non-TLS)","httpHttpsWarning":"Browsers block plain HTTP requests from HTTPS pages. Download Magnus-Scanner.html and open it locally to test HTTP ports.","httpsModeHint":"On HTTPS origins, browsers block plain HTTP verification against TCP RSTs. Download Magnus-Scanner.html for strict HTTP-verified results.","ipv6NoRouteWarn":"Your current network has no active IPv6 connectivity; IPv6 scanning requires an IPv6-enabled ISP/network.","rangeSourceLabel":"CIDR Source","rangeCurated":"Curated Cloudflare Ranges","rangeOfficial":"All Official Cloudflare Ranges","rangeCustom":"Custom CIDR / IP List","maxDelayLabel":"Max Latency (ms)","targetCleanLabel":"Target Clean IPs","totalScanLabel":"Max IPs to Probe","customRangesLabel":"Custom CIDRs or IPs (IPv4 & IPv6, one per line)","customRangesDetected":"Detected","v4CidrsWord":"IPv4 CIDRs","v6CidrsWord":"IPv6 CIDRs","singleIpsWord":"Single IPs","concurrencyLabel":"Concurrency","timeoutLabel":"Timeout (ms)","roundsLabel":"Ping Rounds","probeProtoLabel":"Probe Protocol","protoAuto":"Auto","protoHttpOffline":"HTTP (Local)","scanOrderLabel":"Sampling Mode","orderRandom":"Weighted Random","orderSequential":"Sequential","neighborScanLabel":"Scan neighboring IPs when a clean IP is found","advancedOpen":"Advanced Settings","advancedClose":"Hide Advanced Settings","resultsTitle":"Clean IPs & Open Ports","copyIps":"Copy All IPs","copyConfigs":"Copy All Configs","searchPlaceholder":"Filter by IP, CIDR, or open port...","filterAll":"All","filterClean":"Clean","filterNeighbor":"Neighbor","sortLatency":"Lowest Latency","sortJitter":"Lowest Jitter","sortLoss":"Lowest Loss","sortNewest":"Newest","scanningEmpty":"Probing candidate IPs across selected Cloudflare ports...","emptyTitle":"No scan results yet","emptyDesc":"All probes run directly from your browser so you see which IPs and Cloudflare ports are genuinely reachable on your network.","quickStart":"Start Scan","noFilterMatch":"No results match the current filter.","srcNeighbor":"Neighbor","srcSequential":"Sequential","srcCustom":"Custom","srcRandom":"Random","statusClean":"Clean","statusSlow":"Slow","statusLossy":"Lossy","verifiedTag":"HTTP Verified","tlsTimedTag":"TLS Probe","copyIp":"Copy IP","copyConfig":"Copy Config","copiedShort":"Copied","copyFailedToast":"Clipboard blocked; click Show and copy manually.","show":"Show","hide":"Hide","copiedToast":"Copied to clipboard","openPortsLabel":"Open Ports","rangesTitle":"Cloudflare CIDRs","rangesDesc":"Verified IPv4 and Anycast IPv6 blocks built into Magnus.","useInCustom":"Use in Custom","v4RangesCount":"IPv4 CIDRs","v6RangesCount":"Anycast IPv6 CIDRs","guideTitle":"Quick Usage Notes","guideDesc":"Best practices for finding stable clean endpoints.","guide1Title":"1. Disable Active VPNs","guide1Body":"Disconnect any proxy or VPN before scanning so latency and packet loss reflect your real ISP routing.","guide2Title":"2. Local HTML for HTTP Verification","guide2Body":"Opening Magnus-Scanner.html directly in your browser unlocks strict HTTP verification on all 13 Cloudflare ports.","guide3Title":"3. IPv6 Requires ISP IPv6 Routing","guide3Body":"IPv6 scanning only returns results when your connection supports IPv6. Use Network Check above to verify.","activeScanningLine":"Probing"}};
+    const CURATED_V4 = ["104.16.0.0/16","104.17.0.0/16","104.18.0.0/16","104.19.0.0/16","104.20.0.0/16","104.21.0.0/16","104.24.0.0/16","104.25.0.0/16","104.26.0.0/16","104.27.0.0/16","172.64.80.0/20","172.66.40.0/21","172.67.128.0/17","162.159.128.0/18","188.114.96.0/20","198.41.192.0/19"];
+    const CURATED_V6 = ["2a06:98c1:3120::/48","2a06:98c1:3121::/48","2a06:98c1:3122::/48","2a06:98c1:3123::/48","2a06:98c1:3100::/48","2a06:98c1:3101::/48","2a06:98c1:3102::/48","2a06:98c1:3103::/48","2a06:98c1:50::/48","2a06:98c1:52::/48","2606:4700:3030::/48","2606:4700:3031::/48","2606:4700:3032::/48","2606:4700:3033::/48","2606:4700:3034::/48","2606:4700:3035::/48","2606:4700:3036::/48","2606:4700:3037::/48","2606:4700:3038::/48","2606:4700:4700::/48","2803:f800:50::/48"];
+    const OFFICIAL_V4 = ["173.245.48.0/20","103.21.244.0/22","103.22.200.0/22","103.31.4.0/22","141.101.64.0/18","108.162.192.0/18","190.93.240.0/20","188.114.96.0/20","197.234.240.0/22","198.41.128.0/17","162.158.0.0/15","104.16.0.0/13","104.24.0.0/14","172.64.0.0/13","131.0.72.0/22"];
+    const OFFICIAL_V6 = ["2400:cb00::/32","2606:4700::/32","2803:f800::/32","2405:b500::/32","2405:8100::/32","2a06:98c0::/29","2c0f:f248::/32"];
+    const TLS_PORTS = [443, 2053, 2083, 2087, 2096, 8443];
+    const HTTP_PORTS_ARR = [80, 8080, 8880, 2052, 2082, 2086, 2095];
+    const ALL_PORTS = TLS_PORTS.concat(HTTP_PORTS_ARR);
+    const HTTP_PORTS = new Set(HTTP_PORTS_ARR);
+    const IPV4_RE = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+
+    let currentLang = INIT.lang || 'fa';
+    let ipVersion = INIT.ipVersion || 'ipv4';
+    let selectedPorts = Array.isArray(INIT.ports) && INIT.ports.length ? INIT.ports.slice() : [443, 2053, 8443];
+    let abortCtrl = null;
+    let isRunning = false;
+    let results = [];
+    let parsedCfg = null;
+    let ipv6Supported = null;
+    let expandedIp = null;
+
+    const el = (id) => document.getElementById(id);
+    const sampleConfigInput = el('sampleConfigInput');
+    const parsedConfigView = el('parsedConfigView');
+    const rangePreset = el('rangePreset');
+    const customRangesWrap = el('customRangesWrap');
+    const customRanges = el('customRanges');
+    const targetCount = el('targetCount');
+    const maxClean = el('maxClean');
+    const concurrency = el('concurrency');
+    const timeoutMs = el('timeoutMs');
+    const maxLatencyMs = el('maxLatencyMs');
+    const pingRounds = el('pingRounds');
+    const probeProto = el('probeProto');
+    const maxLoss = el('maxLoss');
+    const neighborScan = el('neighborScan');
+
+    sampleConfigInput.value = INIT.sampleConfig || '';
+    rangePreset.value = INIT.rangePreset || 'curated-v4';
+    customRanges.value = INIT.customRanges || '';
+    concurrency.value = INIT.concurrency || 16;
+    timeoutMs.value = INIT.timeoutMs || 2000;
+    maxLatencyMs.value = INIT.maxLatencyMs || 450;
+    pingRounds.value = INIT.pingRounds || 3;
+    neighborScan.checked = !!INIT.neighborScan;
+    customRangesWrap.style.display = rangePreset.value === 'custom' ? 'block' : 'none';
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = el('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+    }
+
+    async function copyPlainText(text, customMsg) {
+      if (!text) return false;
+      const fallback = () => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+        document.body.removeChild(ta);
+        return ok;
+      };
+      let ok = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          ok = true;
+        }
+      } catch (_) { ok = false; }
+      if (!ok) ok = fallback();
+      showToast(ok ? (customMsg || I18N[currentLang].copiedToast) : I18N[currentLang].copyFailedToast);
+      return ok;
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function applyLang() {
+      const dict = I18N[currentLang];
+      document.documentElement.lang = currentLang;
+      document.documentElement.dir = currentLang === 'fa' ? 'rtl' : 'ltr';
+      el('btnLang').textContent = currentLang === 'fa' ? 'EN' : 'FA';
+      const isDark = document.documentElement.classList.contains('dark');
+      el('themeLabel').textContent = isDark ? dict.themeLight : dict.themeDark;
+      document.querySelectorAll('[data-i18n]').forEach((node) => {
+        const key = node.getAttribute('data-i18n');
+        if (key && dict[key]) node.textContent = dict[key];
+      });
+      renderList();
+      refreshParsedConfig(false);
+    }
+
+    el('btnLang').addEventListener('click', () => {
+      currentLang = currentLang === 'fa' ? 'en' : 'fa';
+      applyLang();
+    });
+
+    el('btnTheme').addEventListener('click', () => {
+      const dark = document.documentElement.classList.toggle('dark');
+      const dict = I18N[currentLang];
+      el('btnTheme').firstChild.textContent = dark ? '☀️ ' : '🌙 ';
+      el('themeLabel').textContent = dark ? dict.themeLight : dict.themeDark;
+    });
+
+    function renderPortsPicker() {
+      el('selectedPortsCount').textContent = selectedPorts.length + ' / ' + ALL_PORTS.length;
+      const drawGroup = (container, list) => {
+        container.innerHTML = list.map((p) => {
+          const active = selectedPorts.includes(p);
+          return '<button type="button" data-port="' + p + '" class="port-tile ' + (active ? 'active' : '') + '"><span class="port-dot"></span><span>' + p + '</span></button>';
+        }).join('');
+      };
+      drawGroup(el('tlsPortsWrap'), TLS_PORTS);
+      drawGroup(el('httpPortsWrap'), HTTP_PORTS_ARR);
+    }
+
+    function onPortWrapClick(e) {
+      const btn = e.target.closest('button[data-port]');
+      if (!btn) return;
+      const p = Number(btn.dataset.port);
+      if (selectedPorts.includes(p)) {
+        if (selectedPorts.length <= 1) return;
+        selectedPorts = selectedPorts.filter((x) => x !== p);
+      } else {
+        selectedPorts.push(p);
+      }
+      renderPortsPicker();
+    }
+    el('tlsPortsWrap').addEventListener('click', onPortWrapClick);
+    el('httpPortsWrap').addEventListener('click', onPortWrapClick);
+    el('btnAllPorts').addEventListener('click', () => { selectedPorts = ALL_PORTS.slice(); renderPortsPicker(); });
+    el('btnTlsPorts').addEventListener('click', () => { selectedPorts = TLS_PORTS.slice(); renderPortsPicker(); });
+    el('btnHttpPorts').addEventListener('click', () => { selectedPorts = HTTP_PORTS_ARR.slice(); renderPortsPicker(); });
+    el('btnOnly443').addEventListener('click', () => { selectedPorts = [443]; renderPortsPicker(); });
+    renderPortsPicker();
+
+    function updateIpv6Banner() {
+      el('ipv6WarnBox').style.display = (ipVersion !== 'ipv4' && ipv6Supported === false) ? 'block' : 'none';
+    }
+
+    function setIpVersion(ver) {
+      ipVersion = ver;
+      el('ipVerSeg').querySelectorAll('button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.ver === ver);
+      });
+      updateIpv6Banner();
+    }
+    setIpVersion(ipVersion);
+
+    el('ipVerSeg').addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-ver]');
+      if (btn) setIpVersion(btn.dataset.ver);
+    });
+
+    rangePreset.addEventListener('change', () => {
+      customRangesWrap.style.display = rangePreset.value === 'custom' ? 'block' : 'none';
+    });
+
+    el('btnPasteCfg').addEventListener('click', async () => {
+      try {
+        const txt = await navigator.clipboard.readText();
+        if (txt) { sampleConfigInput.value = txt.trim(); refreshParsedConfig(true); return; }
+      } catch (_) {}
+      sampleConfigInput.focus();
+      showToast(I18N[currentLang].pasteBlockedHint);
+    });
+    el('btnClearCfg').addEventListener('click', () => {
+      sampleConfigInput.value = '';
+      refreshParsedConfig(false);
+    });
+
+    function b64DecodeUtf8(str) {
+      const norm = str.trim().replace(/-/g, '+').replace(/_/g, '/');
+      const pad = (4 - (norm.length % 4)) % 4;
+      const bin = atob(norm + '='.repeat(pad));
+      const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+      return new TextDecoder().decode(bytes);
+    }
+
+    function b64EncodeUtf8(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = '';
+      for (const b of bytes) bin += String.fromCharCode(b);
+      return btoa(bin);
+    }
+
+    function isDomain(addr) {
+      const c = (addr || '').trim().replace(/^\[|\]$/g, '');
+      if (!c || IPV4_RE.test(c) || c.includes(':')) return false;
+      return c.includes('.');
+    }
+
+    function splitHostPort(hp) {
+      if (hp.startsWith('[')) {
+        const idx = hp.indexOf(']');
+        if (idx !== -1) {
+          const h = hp.slice(1, idx);
+          const rest = hp.slice(idx + 1);
+          return { host: h, port: rest.startsWith(':') ? Number(rest.slice(1)) || 443 : 443 };
+        }
+      }
+      const c = hp.lastIndexOf(':');
+      if (c !== -1) return { host: hp.slice(0, c), port: Number(hp.slice(c + 1)) || 443 };
+      return { host: hp, port: 443 };
+    }
+
+    function parseConfig(raw) {
+      raw = (raw || '').trim();
+      if (!raw) return null;
+      try {
+        if (raw.startsWith('vmess://')) {
+          const obj = JSON.parse(b64DecodeUtf8(raw.slice(8)));
+          const port = Number(obj.port) || 443;
+          const addr = String(obj.add || '');
+          const fb = isDomain(addr) ? addr : '';
+          const tlsVal = String(obj.tls || (HTTP_PORTS.has(port) ? 'none' : 'tls')).toLowerCase();
+          return {
+            protocol: 'vmess',
+            id: String(obj.id || ''),
+            port,
+            network: String(obj.net || 'ws'),
+            security: tlsVal,
+            isTls: tlsVal === 'tls',
+            sni: String(obj.sni || obj.host || fb),
+            host: String(obj.host || obj.sni || fb),
+            path: String(obj.path || '/'),
+            remark: String(obj.ps || 'Magnus-VMess'),
+            vmessObj: obj,
+          };
+        }
+        if (raw.startsWith('vless://') || raw.startsWith('trojan://')) {
+          const protocol = raw.startsWith('vless://') ? 'vless' : 'trojan';
+          const noScheme = raw.slice(protocol.length + 3);
+          const hashIdx = noScheme.indexOf('#');
+          const remark = hashIdx !== -1 ? decodeURIComponent(noScheme.slice(hashIdx + 1)) : protocol.toUpperCase();
+          const beforeHash = hashIdx !== -1 ? noScheme.slice(0, hashIdx) : noScheme;
+          const qIdx = beforeHash.indexOf('?');
+          const auth = qIdx !== -1 ? beforeHash.slice(0, qIdx) : beforeHash;
+          const query = qIdx !== -1 ? beforeHash.slice(qIdx + 1) : '';
+          const atIdx = auth.indexOf('@');
+          if (atIdx === -1) return null;
+          const id = decodeURIComponent(auth.slice(0, atIdx));
+          const { host: addr, port } = splitHostPort(auth.slice(atIdx + 1));
+          const sp = new URLSearchParams(query);
+          const params = {};
+          sp.forEach((v, k) => { params[k] = v; });
+          const sec = (params.security || (HTTP_PORTS.has(port) ? 'none' : 'tls')).toLowerCase();
+          const fb = isDomain(addr) ? addr : '';
+          return {
+            protocol,
+            id,
+            port,
+            network: params.type || 'ws',
+            security: sec,
+            isTls: sec === 'tls' || sec === 'xtls',
+            sni: params.sni || params.host || fb,
+            host: params.host || params.sni || fb,
+            path: params.path || '/',
+            remark,
+            params,
+          };
+        }
+      } catch (e) {
+        return { error: 'Invalid config format' };
+      }
+      return { error: 'Must start with vless://, trojan://, or vmess://' };
+    }
+
+    function rebuildConfig(cfg, ip, suffix, overridePort) {
+      if (!cfg || cfg.error) return '';
+      const targetPort = overridePort || cfg.port;
+      const remark = suffix ? (cfg.remark + '-' + suffix) : (cfg.remark + '-' + ip);
+      if (cfg.protocol === 'vmess' && cfg.vmessObj) {
+        const clone = Object.assign({}, cfg.vmessObj, { add: ip, port: targetPort, ps: remark });
+        if (!clone.host && cfg.host) clone.host = cfg.host;
+        if (cfg.isTls && !clone.sni && cfg.sni) clone.sni = cfg.sni;
+        return 'vmess://' + b64EncodeUtf8(JSON.stringify(clone));
+      }
+      const nextParams = Object.assign({}, cfg.params);
+      if (cfg.isTls && !nextParams.sni && cfg.sni) nextParams.sni = cfg.sni;
+      if (!nextParams.host && cfg.host) nextParams.host = cfg.host;
+      const fIp = ip.includes(':') ? '[' + ip + ']' : ip;
+      const q = new URLSearchParams(nextParams).toString();
+      return cfg.protocol + '://' + encodeURIComponent(cfg.id) + '@' + fIp + ':' + targetPort + (q ? '?' + q : '') + '#' + encodeURIComponent(remark);
+    }
+
+    function pickPortForRow(cfg, row) {
+      const exact = row.openPorts.find((p) => p.port === cfg.port);
+      if (exact) return exact.port;
+      const match = row.openPorts.find((p) => cfg.isTls ? !HTTP_PORTS.has(p.port) : HTTP_PORTS.has(p.port));
+      return match ? match.port : cfg.port;
+    }
+
+    function refreshParsedConfig(syncFields) {
+      const val = sampleConfigInput.value.trim();
+      if (!val) {
+        parsedCfg = null;
+        parsedConfigView.style.display = 'none';
+        return;
+      }
+      const res = parseConfig(val);
+      if (!res || res.error) {
+        parsedCfg = null;
+        parsedConfigView.style.display = 'block';
+        parsedConfigView.innerHTML = '<span style="color:var(--crimson-text);">' + escapeHtml(res ? res.error : 'Invalid') + '</span>';
+        return;
+      }
+      parsedCfg = res;
+      if (syncFields) {
+        if (ALL_PORTS.includes(res.port) && !selectedPorts.includes(res.port)) {
+          selectedPorts.unshift(res.port);
+          renderPortsPicker();
+        }
+        if (res.network === 'ws') probeProto.value = 'ws';
+        else probeProto.value = !res.isTls || HTTP_PORTS.has(res.port) ? 'http' : 'https';
+      }
+      parsedConfigView.style.display = 'block';
+      parsedConfigView.innerHTML =
+        '<span style="color:var(--emerald-text);font-weight:600;">' + I18N[currentLang].configDetected + '</span> · ' +
+        '<span class="mono">' + res.protocol.toUpperCase() + ' · Port ' + res.port + ' · ' + escapeHtml(res.network) + '/' + escapeHtml(res.security) + '</span>' +
+        (res.sni ? ' · <span class="mono muted">SNI: ' + escapeHtml(res.sni) + '</span>' : '');
+    }
+
+    sampleConfigInput.addEventListener('input', () => refreshParsedConfig(true));
+    refreshParsedConfig(false);
+
+    function ipv4ToInt(ip) {
+      const p = ip.split('.').map(Number);
+      return ((p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]) >>> 0;
+    }
+    function intToIpv4(n) {
+      return [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join('.');
+    }
+    function parseV4Cidr(cidr) {
+      const [ip, pre] = cidr.trim().split('/');
+      if (!IPV4_RE.test(ip)) return null;
+      const prefix = pre === undefined ? 32 : Number(pre);
+      if (!Number.isInteger(prefix) || prefix < 0 || prefix > 32) return null;
+      const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
+      return { base: (ipv4ToInt(ip) & mask) >>> 0, size: Math.pow(2, 32 - prefix), prefix };
+    }
+    function sampleV4(cidr) {
+      const p = parseV4Cidr(cidr);
+      if (!p) return null;
+      if (p.size <= 1) return intToIpv4(p.base);
+      const off = p.size > 4 ? 1 + Math.floor(Math.random() * (p.size - 2)) : Math.floor(Math.random() * p.size);
+      const addr = (p.base + off) >>> 0;
+      const last = addr & 255;
+      return (p.prefix <= 24 && (last === 0 || last === 255)) ? intToIpv4((addr ^ 1) >>> 0) : intToIpv4(addr);
+    }
+    function neighborsV4(ip, r) {
+      const n = ipv4ToInt(ip);
+      const base = n & 0xffffff00;
+      const h = n & 255;
+      const out = [];
+      for (let d = 1; d <= r; d++) {
+        if (h + d <= 254) out.push(intToIpv4((base | (h + d)) >>> 0));
+        if (h - d >= 1) out.push(intToIpv4((base | (h - d)) >>> 0));
+      }
+      return out;
+    }
+
+    function parseV6(ip) {
+      const clean = ip.trim().replace(/^\[|\]$/g, '');
+      if (!clean || clean.includes(':::')) return null;
+      const parts = clean.split('::');
+      if (parts.length > 2) return null;
+      let groups = [];
+      if (parts.length === 2) {
+        const l = parts[0] ? parts[0].split(':') : [];
+        const r = parts[1] ? parts[1].split(':') : [];
+        const miss = 8 - (l.length + r.length);
+        if (miss < 1) return null;
+        groups = l.concat(Array(miss).fill('0'), r);
+      } else {
+        groups = clean.split(':');
+        if (groups.length !== 8) return null;
+      }
+      let val = 0n;
+      for (const g of groups) {
+        if (!/^[0-9a-fA-F]{1,4}$/.test(g)) return null;
+        val = (val << 16n) | BigInt(parseInt(g, 16));
+      }
+      return val;
+    }
+    function formatV6(val) {
+      const g = [];
+      for (let i = 7; i >= 0; i--) g.push(Number((val >> BigInt(i * 16)) & 0xffffn).toString(16));
+      let bs = -1, bl = 0, cs = -1, cl = 0;
+      for (let i = 0; i < 8; i++) {
+        if (g[i] === '0') { if (cs === -1) cs = i; cl++; if (cl > bl) { bs = cs; bl = cl; } }
+        else { cs = -1; cl = 0; }
+      }
+      if (bl < 2) return g.join(':');
+      return g.slice(0, bs).join(':') + '::' + g.slice(bs + bl).join(':');
+    }
+    function parseV6Cidr(cidr) {
+      const [ip, pre] = cidr.trim().split('/');
+      const v = parseV6(ip);
+      if (v === null) return null;
+      const prefix = pre === undefined ? 128 : Number(pre);
+      if (!Number.isInteger(prefix) || prefix < 0 || prefix > 128) return null;
+      const hb = 128 - prefix;
+      const mask = hb === 128 ? 0n : (((1n << 128n) - 1n) ^ ((1n << BigInt(hb)) - 1n));
+      return { base: v & mask, prefix };
+    }
+    function randBits(bits) {
+      if (bits <= 0) return 0n;
+      const bc = Math.ceil(bits / 8);
+      const arr = new Uint8Array(bc);
+      crypto.getRandomValues(arr);
+      let v = 0n;
+      for (const b of arr) v = (v << 8n) | BigInt(b);
+      return v >> BigInt(bc * 8 - bits);
+    }
+    function sampleV6(cidr) {
+      const p = parseV6Cidr(cidr);
+      if (!p) return null;
+      const hb = 128 - p.prefix;
+      if (hb === 0) return formatV6(p.base);
+      if (hb >= 64) {
+        const subSpace = hb - 64;
+        const subRand = (subSpace > 0 && Math.random() < 0.65) ? randBits(Math.min(16, subSpace)) : 0n;
+        const iid = Math.random() < 0.7 ? BigInt(1 + Math.floor(Math.random() * 65534)) : (randBits(32) | 1n);
+        return formatV6(p.base | ((subRand << 64n) | iid));
+      }
+      return formatV6(p.base | (randBits(hb) || 1n));
+    }
+    function neighborsV6(ip, r) {
+      const v = parseV6(ip);
+      if (v === null) return [];
+      const out = [];
+      for (let i = 1; i <= r; i++) {
+        out.push(formatV6(v + BigInt(i)));
+        if (v > BigInt(i)) out.push(formatV6(v - BigInt(i)));
+      }
+      return out;
+    }
+
+    function resolveProto(port) {
+      const req = probeProto.value;
+      const isHttpsPage = location.protocol === 'https:';
+      const isHttpPort = HTTP_PORTS.has(port);
+      if (isHttpPort && isHttpsPage) return null;
+      if (req === 'ws') return isHttpPort ? 'ws' : 'wss';
+      if (req === 'http' || req === 'https') return isHttpPort ? 'http' : 'https';
+      return isHttpPort ? 'http' : 'https';
+    }
+
+    async function verifyHttpLiveness(ip, port, cleanPath, timeout, signal) {
+      const ctrl = new AbortController();
+      const onA = () => ctrl.abort();
+      signal.addEventListener('abort', onA, { once: true });
+      const tm = setTimeout(() => ctrl.abort(), timeout);
+      try {
+        const host = ip.includes(':') ? '[' + ip + ']' : ip;
+        await fetch('http://' + host + ':' + port + cleanPath, { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
+        return true;
+      } catch (_) {
+        return false;
+      } finally {
+        clearTimeout(tm);
+        signal.removeEventListener('abort', onA);
+      }
+    }
+
+    async function probeFetch(url, timeout, signal) {
+      const isPlainHttp = url.startsWith('http://');
+      const ctrl = new AbortController();
+      let timedOut = false;
+      const onAbort = () => ctrl.abort();
+      signal.addEventListener('abort', onAbort, { once: true });
+      const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, timeout);
+      const t0 = performance.now();
+      try {
+        await fetch(url, { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
+        return { ok: true, rtt: Math.max(1, Math.round(performance.now() - t0)), verified: true };
+      } catch (e) {
+        const rtt = Math.round(performance.now() - t0);
+        if (timedOut || signal.aborted || isPlainHttp) return { ok: false, rtt: timeout, verified: false };
+        if (rtt >= 18 && rtt < timeout) return { ok: true, rtt, verified: false };
+        return { ok: false, rtt, verified: false };
+      } finally {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', onAbort);
+      }
+    }
+
+    async function probeWs(url, timeout, signal) {
+      const isPlainWs = url.startsWith('ws://');
+      return new Promise((resolve) => {
+        if (signal.aborted) return resolve({ ok: false, rtt: timeout, verified: false });
+        let done = false, ws = null;
+        const t0 = performance.now();
+        const finish = (ok, rtt, verified) => {
+          if (done) return;
+          done = true;
+          clearTimeout(tm);
+          signal.removeEventListener('abort', onA);
+          try { if (ws && ws.readyState < 2) ws.close(); } catch (_) {}
+          resolve({ ok, rtt, verified });
+        };
+        const onA = () => finish(false, timeout, false);
+        signal.addEventListener('abort', onA, { once: true });
+        const tm = setTimeout(() => finish(false, timeout, false), timeout);
+        try {
+          ws = new WebSocket(url);
+          ws.onopen = () => finish(true, Math.max(1, Math.round(performance.now() - t0)), true);
+          ws.onerror = () => {
+            const rtt = Math.round(performance.now() - t0);
+            if (!isPlainWs && rtt >= 18 && rtt < timeout) finish(true, rtt, false);
+            else finish(false, rtt, false);
+          };
+        } catch (_) { finish(false, timeout, false); }
+      });
+    }
+
+    async function testSinglePort(ip, port, path, rounds, timeout, maxLat, maxLossPct, httpVerifiedBase, signal) {
+      const proto = resolveProto(port);
+      if (!proto) return null;
+      const host = ip.includes(':') ? '[' + ip + ']' : ip;
+      const cleanPath = path.startsWith('/') ? path : '/' + path;
+      const url = proto + '://' + host + ':' + port + cleanPath;
+      const rtts = [];
+      let okCount = 0;
+      let verified = !!httpVerifiedBase;
+      for (let i = 0; i < rounds; i++) {
+        if (signal.aborted) return null;
+        const r = (proto === 'ws' || proto === 'wss') ? await probeWs(url, timeout, signal) : await probeFetch(url, timeout, signal);
+        if (r.ok) { okCount++; rtts.push(r.rtt); if (r.verified) verified = true; }
+        if (i === 0 && !r.ok && maxLossPct === 0) return null;
+      }
+      if (okCount === 0) return null;
+      const loss = Math.round(((rounds - okCount) / rounds) * 100);
+      const avg = Math.round(rtts.reduce((a, b) => a + b, 0) / rtts.length);
+      let jitter = 0;
+      for (let i = 1; i < rtts.length; i++) jitter += Math.abs(rtts[i] - rtts[i - 1]);
+      jitter = rtts.length > 1 ? Math.round(jitter / (rtts.length - 1)) : 0;
+      const status = loss > maxLossPct ? 'lossy' : (avg > maxLat ? 'slow' : 'clean');
+      return { port, avg, jitter, loss, status, verified };
+    }
+
+    async function testIp(task, portsList, path, rounds, timeout, maxLat, maxLossPct, signal) {
+      const cleanPath = path.startsWith('/') ? path : '/' + path;
+      let httpVerifiedBase = false;
+      if (location.protocol !== 'https:') {
+        const hp = portsList.find((p) => HTTP_PORTS.has(p)) || 80;
+        const ok = await verifyHttpLiveness(task.ip, hp, cleanPath, timeout, signal);
+        if (!ok) return null;
+        httpVerifiedBase = true;
+      }
+      const portOutcomes = await Promise.all(
+        portsList.map((p) => testSinglePort(task.ip, p, path, rounds, timeout, maxLat, maxLossPct, httpVerifiedBase, signal))
+      );
+      const openPorts = portOutcomes.filter(Boolean).sort((a, b) => a.loss !== b.loss ? a.loss - b.loss : a.avg - b.avg);
+      if (openPorts.length === 0) return null;
+      const best = openPorts[0];
+      return {
+        ip: task.ip,
+        ver: task.ver,
+        source: task.source,
+        bestPort: best.port,
+        openPorts,
+        avg: best.avg,
+        jitter: best.jitter,
+        loss: best.loss,
+        httpVerified: openPorts.some((p) => p.verified),
+        status: best.status,
+      };
+    }
+
+    function renderList() {
+      const dict = I18N[currentLang];
+      const sorted = results.slice().sort((a, b) => a.avg - b.avg);
+      const box = el('resultsList');
+      if (sorted.length === 0) {
+        box.innerHTML = '<div class="empty">' + escapeHtml(dict.emptyTitle) + '</div>';
+        return;
+      }
+      box.innerHTML = sorted.map((r, idx) => {
+        const num = String(idx + 1).padStart(2, '0');
+        const stColor = r.status === 'clean' ? 'var(--emerald-text)' : (r.status === 'slow' ? 'var(--amber-text)' : 'var(--crimson-text)');
+        const stTxt = r.status === 'clean' ? dict.statusClean : (r.status === 'slow' ? dict.statusSlow : dict.statusLossy);
+        const srcTxt = r.source === 'neighbor' ? dict.srcNeighbor : (r.source === 'custom' ? dict.srcCustom : dict.srcRandom);
+        const cfgPort = parsedCfg ? pickPortForRow(parsedCfg, r) : r.bestPort;
+        const built = parsedCfg ? rebuildConfig(parsedCfg, r.ip, 'P' + cfgPort + '-' + r.avg + 'ms', cfgPort) : '';
+        const isExp = expandedIp === r.ip;
+
+        const chipsHtml = r.openPorts.map((op) => {
+          const pc = op.status === 'clean' ? 'var(--emerald-text)' : (op.status === 'slow' ? 'var(--amber-text)' : 'var(--crimson-text)');
+          return '<button type="button" class="open-port-chip" data-action="copy-port" data-ip="' + escapeHtml(r.ip) + '" data-port="' + op.port + '">' +
+            '<span style="font-weight:700;color:' + pc + ';">' + op.port + '</span>' +
+            '<span style="color:var(--text-muted);">' + op.avg + 'ms</span>' +
+          '</button>';
+        }).join('');
+
+        return '<div class="row-item">' +
+          '<div class="row-top">' +
+            '<div style="display:flex;align-items:flex-start;gap:12px;min-width:0;flex:1;">' +
+              '<span class="mono" style="font-weight:700;color:var(--accent);padding-top:2px;">' + num + '</span>' +
+              '<div style="min-width:0;flex:1;">' +
+                '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">' +
+                  '<span class="mono" style="font-weight:700;font-size:13px;user-select:all;">' + escapeHtml(r.ip) + '</span>' +
+                  '<span class="mono" style="font-weight:700;font-size:12px;color:' + stColor + ';">' + r.avg + ' ms</span>' +
+                  '<span style="font-size:11px;font-weight:600;color:' + stColor + ';">' + escapeHtml(stTxt) + '</span>' +
+                '</div>' +
+                '<div class="mono muted" style="font-size:11px;margin-top:2px;">IPv' + r.ver + ' · ' + escapeHtml(srcTxt) + ' · jitter ' + r.jitter + 'ms · loss ' + r.loss + '% · ' + escapeHtml(r.httpVerified ? dict.verifiedTag : dict.tlsTimedTag) + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+              '<button type="button" class="btn-secondary btn-sm" data-action="copy-ip" data-ip="' + escapeHtml(r.ip) + '">' + escapeHtml(dict.copyIp) + '</button>' +
+              (built ? '<button type="button" class="btn-primary btn-sm" data-action="copy-cfg" data-ip="' + escapeHtml(r.ip) + '">' + escapeHtml(dict.copyConfig) + ' (' + cfgPort + ')</button>' +
+                '<button type="button" class="btn-secondary btn-sm" data-action="toggle-exp" data-ip="' + escapeHtml(r.ip) + '">' + escapeHtml(isExp ? dict.hide : dict.show) + '</button>' : '') +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-inline-start:28px;">' +
+            '<span style="font-size:11px;color:var(--text-secondary);">' + escapeHtml(dict.openPortsLabel) + ':</span>' + chipsHtml +
+          '</div>' +
+          (isExp && built ? '<div style="padding-inline-start:28px;"><div class="input-field ltr" style="font-size:11px;word-break:break-all;user-select:all;">' + escapeHtml(built) + '</div></div>' : '') +
+        '</div>';
+      }).join('');
+    }
+
+    el('resultsList').addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      const ip = btn.dataset.ip;
+      const row = results.find((x) => x.ip === ip);
+      if (!row) return;
+      if (action === 'toggle-exp') {
+        expandedIp = expandedIp === ip ? null : ip;
+        renderList();
+        return;
+      }
+      if (action === 'copy-ip') {
+        const ok = await copyPlainText(row.ip);
+        if (ok) {
+          const orig = btn.textContent;
+          btn.textContent = '✓ ' + I18N[currentLang].copiedShort;
+          setTimeout(() => { btn.textContent = orig; }, 1400);
+        }
+        return;
+      }
+      if (action === 'copy-cfg' && parsedCfg) {
+        const p = pickPortForRow(parsedCfg, row);
+        const txt = rebuildConfig(parsedCfg, row.ip, 'P' + p + '-' + row.avg + 'ms', p);
+        const ok = await copyPlainText(txt);
+        if (ok) {
+          const orig = btn.textContent;
+          btn.textContent = '✓ ' + I18N[currentLang].copiedShort;
+          setTimeout(() => { btn.textContent = orig; }, 1400);
+        } else {
+          expandedIp = ip;
+          renderList();
+        }
+        return;
+      }
+      if (action === 'copy-port') {
+        const p = Number(btn.dataset.port);
+        const op = row.openPorts.find((x) => x.port === p);
+        const txt = parsedCfg ? rebuildConfig(parsedCfg, row.ip, 'P' + p + '-' + (op ? op.avg : row.avg) + 'ms', p) : (row.ip + ':' + p);
+        await copyPlainText(txt);
+      }
+    });
+
+    async function runBaselineCheck() {
+      const dict = I18N[currentLang];
+      el('netV4').textContent = '...';
+      el('netV6').textContent = '...';
+      const check = async (u) => {
+        const t0 = performance.now();
+        try {
+          const r = await fetch(u, { mode: 'cors', cache: 'no-store' });
+          return { ok: r.ok, ms: Math.round(performance.now() - t0) };
+        } catch (_) { return { ok: false }; }
+      };
+      const [v4, v6] = await Promise.all([
+        check('https://1.1.1.1/cdn-cgi/trace'),
+        check('https://[2606:4700:4700::1111]/cdn-cgi/trace')
+      ]);
+      ipv6Supported = v6.ok;
+      updateIpv6Banner();
+      el('netV4').textContent = v4.ok ? (dict.connected + ' (' + v4.ms + ' ms)') : dict.failed;
+      el('netV4').style.color = v4.ok ? 'var(--emerald-text)' : 'var(--crimson-text)';
+      el('netV6').textContent = v6.ok ? (dict.connected + ' (' + v6.ms + ' ms)') : dict.unavailable;
+      el('netV6').style.color = v6.ok ? 'var(--emerald-text)' : 'var(--amber-text)';
+    }
+
+    async function startScan() {
+      if (isRunning) return;
+      isRunning = true;
+      abortCtrl = new AbortController();
+      results = [];
+      expandedIp = null;
+      renderList();
+
+      el('btnStart').style.display = 'none';
+      el('btnStop').style.display = 'inline-flex';
+      el('statusText').textContent = I18N[currentLang].scanningStatus;
+
+      if (ipVersion !== 'ipv4' && ipv6Supported === null) {
+        runBaselineCheck();
+      }
+
+      const portsList = selectedPorts.length ? selectedPorts.slice() : [443];
+      const tCount = Math.max(5, Number(targetCount.value) || 120);
+      const mClean = Math.max(1, Number(maxClean.value) || 25);
+      const conc = Math.max(1, Math.min(48, Number(concurrency.value) || 16));
+      const tout = Math.max(400, Number(timeoutMs.value) || 2000);
+      const mLat = Math.max(50, Number(maxLatencyMs.value) || 450);
+      const rounds = Math.max(1, Math.min(8, Number(pingRounds.value) || 3));
+      const maxLossPct = Number(maxLoss.value) || 0;
+      const useNeighbor = neighborScan.checked;
+      const path = (parsedCfg && parsedCfg.path) ? parsedCfg.path : '/cdn-cgi/trace';
+
+      let v4List = rangePreset.value === 'curated-v4' ? CURATED_V4.slice() : OFFICIAL_V4.slice();
+      let v6List = rangePreset.value === 'curated-v4' ? CURATED_V6.slice() : CURATED_V6.concat(OFFICIAL_V6);
+      const queue = [];
+      const visited = new Set();
+
+      if (rangePreset.value === 'custom') {
+        v4List = []; v6List = [];
+        const lines = customRanges.value.split(/[\n,;]+/).map((s) => s.split('#')[0].trim()).filter(Boolean);
+        for (const t of lines) {
+          if (t.includes('/')) {
+            if (parseV4Cidr(t)) v4List.push(t);
+            else if (parseV6Cidr(t)) v6List.push(t);
+          } else {
+            const c = t.replace(/^\[|\]$/g, '');
+            if (IPV4_RE.test(c) && ipVersion !== 'ipv6') { visited.add(c); queue.push({ ip: c, ver: 4, source: 'custom' }); }
+            else if (parseV6(c) !== null && ipVersion !== 'ipv4') { visited.add(c); queue.push({ ip: c, ver: 6, source: 'custom' }); }
+          }
+        }
+      }
+      if (ipVersion === 'ipv4') v6List = [];
+      if (ipVersion === 'ipv6') v4List = [];
+
+      const totalPlanned = (rangePreset.value === 'custom' && v4List.length === 0 && v6List.length === 0) ? queue.length : Math.max(queue.length, tCount);
+      el('kpiPlanned').textContent = '/ ' + totalPlanned;
+      el('kpiMaxClean').textContent = '/ ' + mClean;
+      let generated = queue.length;
+      let scanned = 0, cleanCnt = 0;
+      const tStart = performance.now();
+
+      function nextTask() {
+        if (queue.length > 0) return queue.shift();
+        if (generated >= totalPlanned) return null;
+        if (v4List.length === 0 && v6List.length === 0) return null;
+        for (let k = 0; k < 10; k++) {
+          const ver = (v4List.length && v6List.length) ? (Math.random() < 0.6 ? 4 : 6) : (v4List.length ? 4 : 6);
+          const list = ver === 4 ? v4List : v6List;
+          const cidr = list[Math.floor(Math.random() * list.length)];
+          const ip = ver === 4 ? sampleV4(cidr) : sampleV6(cidr);
+          if (ip && !visited.has(ip)) {
+            visited.add(ip);
+            generated++;
+            return { ip, ver, source: rangePreset.value === 'custom' ? 'custom' : 'random' };
+          }
+        }
+        return null;
+      }
+
+      function updateStats() {
+        el('kpiScanned').textContent = String(scanned);
+        el('kpiClean').textContent = String(cleanCnt);
+        const cleanOnly = results.filter((r) => r.status === 'clean');
+        el('kpiBest').textContent = cleanOnly.length ? I18N[currentLang].bestPrefix + ' ' + Math.min(...cleanOnly.map((r) => r.avg)) + 'ms' : '—';
+        el('kpiTime').textContent = ((performance.now() - tStart) / 1000).toFixed(1) + 's';
+        const pct = totalPlanned ? Math.min(100, Math.round((scanned / totalPlanned) * 100)) : 0;
+        const cpct = mClean ? Math.min(100, Math.round((cleanCnt / mClean) * 100)) : 0;
+        el('progressFill').style.width = pct + '%';
+        el('cleanFill').style.width = cpct + '%';
+        el('ringScan').style.strokeDashoffset = String(157.08 * (1 - pct / 100));
+        el('ringClean').style.strokeDashoffset = String(157.08 * (1 - cpct / 100));
+      }
+
+      async function worker() {
+        while (!abortCtrl.signal.aborted && cleanCnt < mClean) {
+          const task = nextTask();
+          if (!task) break;
+          const res = await testIp(task, portsList, path, rounds, tout, mLat, maxLossPct, abortCtrl.signal);
+          if (abortCtrl.signal.aborted) break;
+          scanned++;
+          if (res) {
+            results.push(res);
+            if (res.status === 'clean') {
+              cleanCnt++;
+              if (useNeighbor && task.source !== 'neighbor') {
+                const nb = task.ver === 4 ? neighborsV4(task.ip, 3) : neighborsV6(task.ip, 2);
+                for (const nip of nb) {
+                  if (!visited.has(nip)) {
+                    visited.add(nip);
+                    queue.unshift({ ip: nip, ver: task.ver, source: 'neighbor' });
+                  }
+                }
+              }
+            }
+            renderList();
+          }
+          updateStats();
+        }
+      }
+
+      await Promise.all(Array.from({ length: conc }, () => worker()));
+      isRunning = false;
+      el('btnStart').style.display = 'inline-flex';
+      el('btnStop').style.display = 'none';
+      el('statusText').textContent = abortCtrl.signal.aborted ? I18N[currentLang].stoppedStatus : I18N[currentLang].completedStatus;
+    }
+
+    function stopScan() { if (abortCtrl) abortCtrl.abort(); }
+
+    el('btnStart').addEventListener('click', startScan);
+    el('btnStop').addEventListener('click', stopScan);
+    el('btnClear').addEventListener('click', () => {
+      if (isRunning) stopScan();
+      results = [];
+      expandedIp = null;
+      el('kpiScanned').textContent = '0';
+      el('kpiClean').textContent = '0';
+      el('kpiBest').textContent = '—';
+      el('kpiTime').textContent = '0.0s';
+      el('progressFill').style.width = '0%';
+      el('cleanFill').style.width = '0%';
+      el('ringScan').style.strokeDashoffset = '157.08';
+      el('ringClean').style.strokeDashoffset = '157.08';
+      el('statusText').textContent = I18N[currentLang].readyStatus;
+      renderList();
+    });
+
+    function getCleanSorted() {
+      const clean = results.filter((r) => r.status === 'clean').sort((a, b) => a.avg - b.avg);
+      return clean.length ? clean : results.slice().sort((a, b) => a.avg - b.avg);
+    }
+
+    function downloadText(filename, content) {
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(a.href);
+    }
+
+    el('btnCopyIps').addEventListener('click', async () => {
+      const list = getCleanSorted();
+      const txt = list.map((r) => r.ip).join('\n');
+      if (txt) await copyPlainText(txt, list.length + ' · ' + I18N[currentLang].copiedToast);
+    });
+    el('btnCopyConfigs').addEventListener('click', async () => {
+      if (!parsedCfg) return;
+      const list = getCleanSorted();
+      const txt = list.map((r) => {
+        const p = pickPortForRow(parsedCfg, r);
+        return rebuildConfig(parsedCfg, r.ip, 'P' + p + '-' + r.avg + 'ms', p);
+      }).join('\n');
+      if (txt) await copyPlainText(txt, list.length + ' · ' + I18N[currentLang].copiedToast);
+    });
+    el('btnExportTxt').addEventListener('click', () => {
+      const txt = getCleanSorted().map((r) => r.ip).join('\n');
+      if (txt) downloadText('ips.txt', txt);
+    });
+    el('btnExportConfigs').addEventListener('click', () => {
+      if (!parsedCfg) return;
+      const txt = getCleanSorted().map((r) => {
+        const p = pickPortForRow(parsedCfg, r);
+        return rebuildConfig(parsedCfg, r.ip, 'P' + p + '-' + r.avg + 'ms', p);
+      }).join('\n');
+      if (txt) downloadText('configs.txt', txt);
+    });
+
+    el('btnBaseline').addEventListener('click', runBaselineCheck);
+
+    applyLang();
+  })();
+  </script>
+</body>
+</html>
